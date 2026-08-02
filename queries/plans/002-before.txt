@@ -1,0 +1,48 @@
+                                                                                  QUERY PLAN                                                                                   
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort (actual time=1392.458..1412.486 rows=5 loops=1)
+   Sort Key: (percentile_disc('0.95'::double precision) WITHIN GROUP (ORDER BY e.latency_ms) FILTER (WHERE (e.occurred_at >= deployment.deployed_at))) DESC
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=42420
+   ->  GroupAggregate (actual time=1319.523..1412.407 rows=5 loops=1)
+         Group Key: d.hardware
+         Filter: ((count(*) FILTER (WHERE (e.occurred_at < deployment.deployed_at)) >= 200) AND (count(*) FILTER (WHERE (e.occurred_at >= deployment.deployed_at)) >= 200))
+         Buffers: shared hit=42417
+         ->  Gather Merge (actual time=1281.065..1330.195 rows=177629 loops=1)
+               Workers Planned: 2
+               Workers Launched: 2
+               Buffers: shared hit=42413
+               ->  Sort (actual time=1256.707..1261.691 rows=59210 loops=3)
+                     Sort Key: d.hardware, deployment.device_id
+                     Sort Method: quicksort  Memory: 4808kB
+                     Buffers: shared hit=42413
+                     Worker 0:  Sort Method: quicksort  Memory: 4760kB
+                     Worker 1:  Sort Method: quicksort  Memory: 4756kB
+                     ->  Hash Join (actual time=27.935..1210.015 rows=59210 loops=3)
+                           Hash Cond: (e.device_id = deployment.device_id)
+                           Join Filter: ((e.occurred_at >= (deployment.deployed_at - '3 days'::interval)) AND (e.occurred_at < (deployment.deployed_at + '3 days'::interval)))
+                           Rows Removed by Join Filter: 1607457
+                           Buffers: shared hit=42325
+                           ->  Parallel Seq Scan on inference_event e (actual time=0.024..376.079 rows=1666667 loops=3)
+                                 Buffers: shared hit=42186
+                           ->  Hash (actual time=27.782..27.814 rows=600 loops=3)
+                                 Buckets: 1024  Batches: 1  Memory Usage: 41kB
+                                 Buffers: shared hit=81
+                                 ->  Hash Join (actual time=27.508..27.710 rows=600 loops=3)
+                                       Hash Cond: (deployment.device_id = d.device_id)
+                                       Buffers: shared hit=81
+                                       ->  Seq Scan on deployment (actual time=27.298..27.374 rows=600 loops=3)
+                                             Filter: (retired_at IS NULL)
+                                             Rows Removed by Filter: 2400
+                                             Buffers: shared hit=66
+                                       ->  Hash (actual time=0.187..0.194 rows=600 loops=3)
+                                             Buckets: 1024  Batches: 1  Memory Usage: 32kB
+                                             Buffers: shared hit=15
+                                             ->  Seq Scan on device d (actual time=0.035..0.100 rows=600 loops=3)
+                                                   Buffers: shared hit=15
+ Planning:
+   Buffers: shared hit=272
+ Planning Time: 2.455 ms
+ Execution Time: 1461.919 ms
+(44 rows)
+

@@ -1,0 +1,37 @@
+                                                                                                      QUERY PLAN                                                                                                       
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort (actual time=493.356..493.360 rows=5 loops=1)
+   Sort Key: (percentile_disc('0.95'::double precision) WITHIN GROUP (ORDER BY e.latency_ms) FILTER (WHERE (e.occurred_at >= deployment.deployed_at))) DESC
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=180140
+   ->  GroupAggregate (actual time=437.800..493.310 rows=5 loops=1)
+         Group Key: d.hardware
+         Filter: ((count(*) FILTER (WHERE (e.occurred_at < deployment.deployed_at)) >= 200) AND (count(*) FILTER (WHERE (e.occurred_at >= deployment.deployed_at)) >= 200))
+         Buffers: shared hit=180137
+         ->  Sort (actual time=418.863..428.020 rows=177629 loops=1)
+               Sort Key: d.hardware, deployment.device_id
+               Sort Method: quicksort  Memory: 15859kB
+               Buffers: shared hit=180133
+               ->  Nested Loop (actual time=17.338..371.869 rows=177629 loops=1)
+                     Buffers: shared hit=180128
+                     ->  Merge Join (actual time=17.249..18.016 rows=600 loops=1)
+                           Merge Cond: (deployment.device_id = d.device_id)
+                           Buffers: shared hit=16
+                           ->  Index Scan using deployment_live_device_idx on deployment (actual time=0.031..0.225 rows=600 loops=1)
+                                 Buffers: shared hit=8
+                           ->  Index Scan using device_pkey on device d (actual time=0.024..0.146 rows=600 loops=1)
+                                 Buffers: shared hit=8
+                     ->  Memoize (actual time=0.012..0.552 rows=296 loops=600)
+                           Cache Key: (deployment.deployed_at - '3 days'::interval), (deployment.deployed_at + '3 days'::interval), deployment.device_id
+                           Cache Mode: binary
+                           Hits: 0  Misses: 600  Evictions: 0  Overflows: 0  Memory Usage: 9070kB
+                           Buffers: shared hit=180112
+                           ->  Index Scan using inference_event_device_occurred_idx on inference_event e (actual time=0.009..0.474 rows=296 loops=600)
+                                 Index Cond: ((device_id = deployment.device_id) AND (occurred_at >= (deployment.deployed_at - '3 days'::interval)) AND (occurred_at < (deployment.deployed_at + '3 days'::interval)))
+                                 Buffers: shared hit=180112
+ Planning:
+   Buffers: shared hit=348
+ Planning Time: 2.589 ms
+ Execution Time: 519.536 ms
+(33 rows)
+

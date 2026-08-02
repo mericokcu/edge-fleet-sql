@@ -1,0 +1,37 @@
+                                                      QUERY PLAN                                                      
+----------------------------------------------------------------------------------------------------------------------
+ Sort (actual time=432.729..434.903 rows=5 loops=1)
+   Sort Key: (percentile_disc('0.99'::double precision) WITHIN GROUP (ORDER BY e.latency_ms)) DESC
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=42340
+   ->  GroupAggregate (actual time=359.507..434.811 rows=5 loops=1)
+         Group Key: d.hardware
+         Buffers: shared hit=42337
+         ->  Gather Merge (actual time=333.720..361.854 rows=224362 loops=1)
+               Workers Planned: 2
+               Workers Launched: 2
+               Buffers: shared hit=42333
+               ->  Sort (actual time=319.646..323.708 rows=74787 loops=3)
+                     Sort Key: d.hardware
+                     Sort Method: quicksort  Memory: 6033kB
+                     Buffers: shared hit=42333
+                     Worker 0:  Sort Method: quicksort  Memory: 5988kB
+                     Worker 1:  Sort Method: quicksort  Memory: 5961kB
+                     ->  Hash Join (actual time=9.938..302.554 rows=74787 loops=3)
+                           Hash Cond: (e.device_id = d.device_id)
+                           Buffers: shared hit=42259
+                           ->  Parallel Seq Scan on inference_event e (actual time=9.668..285.010 rows=74787 loops=3)
+                                 Filter: (occurred_at >= (now() - '7 days'::interval))
+                                 Rows Removed by Filter: 1591879
+                                 Buffers: shared hit=42186
+                           ->  Hash (actual time=0.165..0.166 rows=600 loops=3)
+                                 Buckets: 1024  Batches: 1  Memory Usage: 32kB
+                                 Buffers: shared hit=15
+                                 ->  Seq Scan on device d (actual time=0.024..0.079 rows=600 loops=3)
+                                       Buffers: shared hit=15
+ Planning:
+   Buffers: shared hit=240
+ Planning Time: 1.180 ms
+ Execution Time: 455.586 ms
+(33 rows)
+
